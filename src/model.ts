@@ -113,7 +113,7 @@ export function setTraveller(game: Game, playerId: string, traveller: boolean): 
 
 export function setCharacter(game: Game, playerId: string, characterId?: string): Game {
   return updatePlayer(game, playerId, player => ({
-    ...player, characterId, alignment: characterId === undefined ? undefined : player.alignment,
+    ...player, characterId, alignment: undefined,
   }));
 }
 

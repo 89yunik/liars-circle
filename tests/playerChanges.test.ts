@@ -8,7 +8,7 @@ const fresh = () => newGame(officialScripts[0], Array.from({ length: 5 }, () => 
 test('renaming normalizes names without changing player settings or other game data', () => {
   const game = fresh();
   const player = game.players[0];
-  const configured = setCharacter(togglePlayerAlignment(game, player.id), player.id, 'imp');
+  const configured = togglePlayerAlignment(setCharacter(game, player.id, 'imp'), player.id);
   const renamed = renamePlayer(configured, player.id, '  민수  ');
   assert.deepEqual(renamed.players[0], { ...configured.players[0], name: '민수' });
   assert.equal(configured.players[0].name, 'P1');
@@ -21,7 +21,7 @@ test('changing traveller status clears character and alignment in both direction
   for (const traveller of [false, true]) {
     const game = fresh();
     const playerId = game.players[0].id;
-    const configured = setCharacter(togglePlayerAlignment(setTraveller(game, playerId, traveller), playerId), playerId, 'imp');
+    const configured = togglePlayerAlignment(setCharacter(setTraveller(game, playerId, traveller), playerId, 'imp'), playerId);
     assert.deepEqual(setTraveller(configured, playerId, traveller).players[0], configured.players[0]);
     const changed = setTraveller(configured, playerId, !traveller);
     assert.deepEqual(changed.players[0], { ...configured.players[0], traveller: !traveller, characterId: undefined, alignment: undefined });
@@ -30,15 +30,23 @@ test('changing traveller status clears character and alignment in both direction
   }
 });
 
-test('clearing a character resets manual alignment while assigning one preserves it', () => {
-  const game = fresh();
-  const playerId = game.players[0].id;
-  const configured = setCharacter(togglePlayerAlignment(game, playerId), playerId, 'imp');
-  assert.equal(configured.players[0].alignment, 'good');
-  const cleared = setCharacter(configured, playerId);
-  assert.equal(cleared.players[0].characterId, undefined);
-  assert.equal(cleared.players[0].alignment, undefined);
-  assert.equal(playerAlignment(cleared.players[0]), undefined);
+test('selecting any character, including the same one, resets manual alignment', () => {
+  for (const originalId of ['imp', 'empath', undefined]) {
+    for (const characterId of ['imp', 'empath', undefined]) {
+      const game = fresh();
+      const playerId = game.players[0].id;
+      const roles = characters(game.script);
+      const originalRole = roles.find(role => role.id === originalId);
+      const configured = togglePlayerAlignment(setCharacter(game, playerId, originalId), playerId, originalRole);
+      assert.notEqual(configured.players[0].alignment, undefined);
+      const changed = setCharacter(configured, playerId, characterId);
+      assert.equal(changed.players[0].characterId, characterId);
+      assert.equal(changed.players[0].alignment, undefined);
+      const role = roles.find(role => role.id === characterId);
+      assert.equal(playerAlignment(changed.players[0], role), characterId === 'imp' ? 'evil' : characterId === 'empath' ? 'good' : undefined);
+      assert.equal(changed.players[1], configured.players[1]);
+    }
+  }
 });
 
 test('alignment toggles from character defaults, manual overrides, and unassigned tokens', () => {
